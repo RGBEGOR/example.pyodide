@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pyodide • Input/Print</title>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.29.0/full/pyodide.js"></script>
+  <style>
+    :root{
+      --bg:#000;
+      --card:#0a0a0a;
+      --line:rgba(255,255,255,.14);
+      --line2:rgba(255,255,255,.08);
+      --txt:rgba(255,255,255,.92);
+      --mut:rgba(255,255,255,.58);
+      --ok:rgba(255,255,255,.92);
+      --bad:rgba(255,255,255,.92);
+      --r:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;
+      background:radial-gradient(1200px 600px at 20% 0%, rgba(255,255,255,.06), transparent 60%),
+                 radial-gradient(900px 500px at 80% 30%, rgba(255,255,255,.05), transparent 55%),
+                 #000;
+      color:var(--txt);
+    }
+    header{
+      position:sticky; top:0; z-index:5;
+      backdrop-filter: blur(10px);
+      background:rgba(0,0,0,.72);
+      border-bottom:1px solid var(--line2);
+    }
+    .wrap{max-width:1100px;margin:0 auto;padding:14px 16px}
+    .top{
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+    }
+    .brand{display:flex; gap:12px; align-items:center}
+    .logo{
+      width:40px;height:40px;border-radius:12px;
+      border:1px solid var(--line);
+      display:grid;place-items:center;
+      background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+    }
+    .t1{font-weight:900;letter-spacing:.2px;line-height:1.05}
+    .t2{font-size:12px;color:var(--mut);margin-top:2px}
+    .chip{
+      font-size:12px;color:var(--mut);
+      border:1px solid var(--line);
+      padding:7px 10px;border-radius:999px;
+      background:rgba(255,255,255,.04);
+      white-space:nowrap;
+    }
+    .chip.ok{color:rgba(255,255,255,.9)}
+    .chip.bad{color:rgba(255,255,255,.9)}
+    main{max-width:1100px;margin:14px auto 26px;padding:0 16px}
+    .grid{
+      display:grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap:14px;
+      align-items:start;
+    }
+    @media(max-width:980px){ .grid{grid-template-columns:1fr} }
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid var(--line);
+      border-radius:var(--r);
+      padding:14px;
+      box-shadow: 0 10px 40px rgba(0,0,0,.55);
+    }
+    .h{
+      display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+      margin-bottom:10px;
+    }
+    .h b{font-size:13px;color:rgba(255,255,255,.78);letter-spacing:.16px}
+    .h span{font-size:12px;color:var(--mut)}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .row > *{flex:1}
+    input,select,textarea,button{
+      width:100%;
+      font:inherit;
+      color:var(--txt);
+      background:rgba(0,0,0,.55);
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:11px 12px;
+      outline:none;
+    }
+    textarea{min-height:118px;resize:vertical}
+    input:focus,select:focus,textarea:focus{
+      border-color:rgba(255,255,255,.28);
+      box-shadow:0 0 0 3px rgba(255,255,255,.08);
+    }
+    button{
+      cursor:pointer;
+      font-weight:900;
+      letter-spacing:.2px;
+      background:rgba(255,255,255,.10);
+      transition:transform .06s ease, background .15s ease;
+    }
+    button:hover{background:rgba(255,255,255,.14)}
+    button:active{transform:translateY(1px)}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+    .btnrow button{width:auto;min-width:140px}
+    @media(max-width:520px){ .btnrow button{width:100%} }
+    pre{
+      margin:0;
+      width:100%;
+      min-height:420px;
+      padding:12px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background:rgba(0,0,0,.65);
+      color:rgba(255,255,255,.92);
+      white-space:pre-wrap;
+      word-break:break-word;
+      font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      font-size:12.8px;
+      line-height:1.45;
+      overflow:auto;
+    }
+    @media(max-width:980px){ pre{min-height:280px} }
+    .hint{font-size:12px;color:var(--mut);margin-top:8px}
+  </style>
+</head>
+
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div id="status" class="chip">loading</div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="grid">
+    <section class="card">
+      <div class="h">
+        <b>Ввод</b>
+      </div>
+
+      <div class="h" style="margin-top:2px"><b>Оценки</b><span>Имя,Оценка</span></div>
+      <textarea id="gradesData">Алия,4.8
+Сардор,3.9
+Малика,4.4</textarea>
+
+      <div class="h" style="margin-top:10px"><b>Расписание</b><span>день: предметы</span></div>
+      <textarea id="scheduleData">понедельник: математика, история, английский
+вторник: биология, география
+среда: литература
+четверг: алгебра, физика
+пятница: английский</textarea>
+
+      <div class="row" style="margin-top:10px">
+        <select id="queryDay"></select>
+      </div>
+
+      <div class="btnrow">
+        <button id="run" disabled>Запустить Python</button>
+        <button id="demo">Demo</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="h">
+        <b>Вывод (print)</b>
+        <span id="mini">—</span>
+      </div>
+      <pre id="out"></pre>
+    </section>
+  </div>
+</main>
+
+<script>
+  const DAYS = ["понедельник","вторник","среда","четверг","пятница","суббота","воскресенье"];
+
+  const statusEl = document.getElementById("status");
+  const miniEl = document.getElementById("mini");
+  const runBtn = document.getElementById("run");
+  const outEl = document.getElementById("out");
+
+  let pyodide = null;
+
+  const PY = String.raw`
+import sys, io
+from js import INPUTS
+
+_i = 0
+def input(prompt=""):
+    global _i
+    v = INPUTS[_i]
+    _i += 1
+    return str(v)
+
+_buf = io.StringIO()
+_old = sys.stdout
+sys.stdout = _buf
+
+try:
+    # 6 Оценки студентов (средняя, максимум, минимум)
+    n = int(input("Введите количество студентов: "))
+
+    grades = {}
+    for _ in range(n):
+        name = input("Введите имя студента: ").strip()
+        grade = float(input("Введите оценку: "))
+        grades[name] = grade
+
+    total = 0
+    for g in grades.values():
+        total += g
+    avg = total / len(grades)
+
+    max_grade = max(grades.values())
+    min_grade = min(grades.values())
+
+    print("Средняя оценка:", avg)
+    print("Максимальная оценка:", max_grade)
+    print("Минимальная оценка:", min_grade)
+
+    # 7 Расписание занятий
+    schedule = {
+        "понедельник": [],
+        "вторник": [],
+        "среда": [],
+        "четверг": [],
+        "пятница": [],
+        "суббота": [],
+        "воскресенье": []
+    }
+
+    for day in schedule:
+        subjects = input(f"Введите занятия на {day} (через запятую): ").strip()
+        if subjects:
+            schedule[day] = [s.strip() for s in subjects.split(",")]
+
+    print("\\nПолное расписание:")
+    for day, subjects in schedule.items():
+        print(day, "->", subjects)
+
+    query = input("\\nВведите день недели, чтобы посмотреть расписание: ").strip().lower()
+
+    if query in schedule:
+        print("Расписание на", query, ":", schedule[query])
+    else:
+        print("Ошибка: такого дня недели нет")
+
+finally:
+    sys.stdout = _old
+
+output_text = _buf.getvalue()
+`;
+
+  function buildINPUTS(){
+    // gradesData: "Имя,Оценка"
+    const gd = document.getElementById("gradesData").value
+      .split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+
+    const students = [];
+    for(const line of gd){
+      const parts = line.split(",");
+      if(parts.length < 2) continue;
+      const name = parts[0].trim();
+      const grade = Number(parts.slice(1).join(",").trim().replace(",", "."));
+      if(name && Number.isFinite(grade)) students.push([name, grade]);
+    }
+
+    // scheduleData: "день: предмет1, предмет2"
+    const sdLines = document.getElementById("scheduleData").value
+      .split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+
+    const schedMap = {};
+    for(const line of sdLines){
+      const idx = line.indexOf(":");
+      if(idx === -1) continue;
+      const day = line.slice(0, idx).trim().toLowerCase();
+      const subs = line.slice(idx+1).trim();
+      schedMap[day] = subs; // строка (как будто ввели в input)
+    }
+
+    const query = document.getElementById("queryDay").value.trim().toLowerCase();
+
+    const INPUTS = [];
+    INPUTS.push(String(students.length)); // n
+    for(const [name, grade] of students){
+      INPUTS.push(name);
+      INPUTS.push(String(grade));
+    }
+    for(const d of DAYS){
+      INPUTS.push(schedMap[d] ?? "");
+    }
+    INPUTS.push(query);
+    return INPUTS;
+  }
+
+  function initSelect(){
+    const sel = document.getElementById("queryDay");
+    sel.innerHTML = "";
+    for(const d of DAYS){
+      const o = document.createElement("option");
+      o.value = d; o.textContent = d;
+      sel.appendChild(o);
+    }
+    sel.value = "понедельник";
+  }
+
+  function setDemo(){
+    document.getElementById("gradesData").value =
+`Алия,4.8
+Сардор,3.9
+Малика,4.4`;
+    document.getElementById("scheduleData").value =
+`понедельник: математика, история, английский
+вторник: биология, география
+среда: литература
+четверг: алгебра, физика
+пятница: английский`;
+    document.getElementById("queryDay").value = "понедельник";
+  }
+
+  initSelect();
+
+  document.getElementById("demo").addEventListener("click", () => {
+    setDemo();
+    outEl.textContent = "";
+    miniEl.textContent = "—";
+  });
+
+  runBtn.addEventListener("click", async () => {
+    if(!pyodide) return;
+
+    outEl.textContent = "";
+    miniEl.textContent = "running…";
+    statusEl.textContent = "running";
+    statusEl.className = "chip";
+
+    window.INPUTS = buildINPUTS();
+
+    try{
+      await pyodide.runPythonAsync(PY);
+      outEl.textContent = String(pyodide.globals.get("output_text"));
+      miniEl.textContent = "ok";
+      statusEl.textContent = "ready";
+      statusEl.className = "chip ok";
+    }catch(e){
+      outEl.textContent = "Ошибка Python:\n" + (e.message || String(e));
+      miniEl.textContent = "error";
+      statusEl.textContent = "error";
+      statusEl.className = "chip bad";
+    }
+  });
+
+  (async () => {
+    try{
+      statusEl.textContent = "loading";
+      statusEl.className = "chip";
+      pyodide = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.29.0/full/" });
+      statusEl.textContent = "ready";
+      statusEl.className = "chip ok";
+      runBtn.disabled = false;
+      outEl.textContent = "Готово. Нажми «Запустить Python».";
+    }catch(e){
+      statusEl.textContent = "failed";
+      statusEl.className = "chip bad";
+      outEl.textContent = "Pyodide не загрузился.\n\n" + (e?.message || String(e));
+    }
+  })();
+</script>
+</body>
+</html>
